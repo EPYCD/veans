@@ -76,6 +76,7 @@ claims that cannot see each other.`,
 			}
 			f.scope.read(cmd)
 			f.scope.repo = rt.cfg.Repository
+			f.scope.shared = rt.cfg.Shared
 			task, err := runCreate(cmd.Context(), rt, args[0], f)
 			if err != nil {
 				return err

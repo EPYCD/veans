@@ -88,9 +88,18 @@ task, or hand the file back. The PR check runs the same query.`,
 					return err
 				}
 			}
+			judged, shared := pathpattern.WithoutShared(pathpattern.CanonicalFiles(files), rt.cfg.Shared)
+			if len(shared) > 0 {
+				fmt.Fprintf(cmd.ErrOrStderr(), "note: %d shared file(s) left out of the check (.veans.yml shared): %s\n", len(shared), strings.Join(shared, ", "))
+			}
+			if len(judged) == 0 {
+				// Only generated files changed: there is nothing a lease could
+				// say about them, so the change is clean as far as scope goes.
+				return json.NewEncoder(cmd.OutOrStdout()).Encode(&client.ScopeCheckResult{OK: true, Files: []client.ScopeCheckFile{}})
+			}
 			res, err := rt.client.CheckScope(cmd.Context(), rt.cfg.ProjectID, &client.ScopeCheckRequest{
 				TaskIDs:    ids,
-				Files:      pathpattern.CanonicalFiles(files),
+				Files:      judged,
 				Repository: rt.cfg.Repository,
 			})
 			if err != nil {

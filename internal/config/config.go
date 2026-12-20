@@ -66,6 +66,15 @@ type Config struct {
 	// don't surface this knob unless the operator opts in.
 	HTTPTimeout time.Duration `yaml:"http_timeout,omitempty"`
 
+	// Shared lists generated files that every task may commit and none
+	// leases: outputs such as an API reference or a route table that every
+	// endpoint change regenerates. A lease on one made every such task wait
+	// for the holder, though the repository's own gates already refuse a
+	// stale copy. Scope checks (veans check, Marshal, the MCP tool) leave
+	// these paths out, and a scope write drops them from paths_owned.
+	// Repository-relative patterns, like paths_owned.
+	Shared []string `yaml:"shared,omitempty"`
+
 	path      string `yaml:"-"`
 	localPath string `yaml:"-"`
 }

@@ -42,6 +42,9 @@ type scopeFlags struct {
 	clearScope bool
 	// repo is .veans.yml's repository, applied to bare paths on write.
 	repo string
+	// shared is .veans.yml's shared list: generated files no task leases, so
+	// a write drops them from paths_owned.
+	shared []string
 }
 
 func (f *scopeFlags) bind(cmd *cobra.Command) {
@@ -91,7 +94,7 @@ func (f *scopeFlags) apply(base *client.TaskScope) (*client.TaskScope, error) {
 		if err != nil {
 			return nil, output.Wrap(output.CodeValidation, err, "--paths-owned: %v", err)
 		}
-		out.PathsOwned = owned
+		out.PathsOwned = withoutSharedPatterns(owned, f.shared)
 	}
 	if f.affectSet {
 		affected, err := pathpattern.CanonicalAll(f.affected, f.repo)
@@ -142,6 +145,7 @@ claims that cannot see each other.`,
 			}
 			f.read(cmd)
 			f.repo = rt.cfg.Repository
+			f.shared = rt.cfg.Shared
 			id, err := rt.resolveTaskID(cmd.Context(), args[0])
 			if err != nil {
 				return err
@@ -186,4 +190,22 @@ func setScope(ctx context.Context, rt *runtime, id int64, f *scopeFlags) (*clien
 		return nil, err
 	}
 	return rt.client.PutTaskScope(ctx, id, scope)
+}
+
+// withoutSharedPatterns drops from owned every pattern a shared pattern covers:
+// a lease on a generated file only makes every other task that regenerates it
+// wait. A broader pattern that merely contains a shared file is kept; the
+// check leaves the shared file out of it.
+func withoutSharedPatterns(owned, shared []string) []string {
+	if len(shared) == 0 {
+		return owned
+	}
+	out := make([]string, 0, len(owned))
+	for _, p := range owned {
+		if pathpattern.MatchAny(shared, p) {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
 }
