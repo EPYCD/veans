@@ -32,6 +32,7 @@ import (
 	"code.vikunja.io/veans/internal/marshal/engine"
 	"code.vikunja.io/veans/internal/marshal/ledger"
 	"code.vikunja.io/veans/internal/marshal/mcp"
+	"code.vikunja.io/veans/internal/marshal/pathpattern"
 	"code.vikunja.io/veans/internal/marshal/refs"
 	"code.vikunja.io/veans/internal/output"
 )
@@ -391,7 +392,11 @@ func (t *tools) checkScope(ctx context.Context, args json.RawMessage) (mcp.Resul
 		}
 		ids = append(ids, task.ID)
 	}
-	res, err := t.e.Board.Client.CheckScope(ctx, t.e.Board.Cfg.ProjectID, &client.ScopeCheckRequest{TaskIDs: ids, Files: in.Files, Repository: t.e.Board.Cfg.Repository})
+	files, _ := pathpattern.WithoutShared(pathpattern.CanonicalFiles(in.Files), t.e.Board.Cfg.Shared)
+	if len(files) == 0 {
+		return result(&client.ScopeCheckResult{OK: true, Files: []client.ScopeCheckFile{}})
+	}
+	res, err := t.e.Board.Client.CheckScope(ctx, t.e.Board.Cfg.ProjectID, &client.ScopeCheckRequest{TaskIDs: ids, Files: files, Repository: t.e.Board.Cfg.Repository})
 	if err != nil {
 		return refusal(err)
 	}

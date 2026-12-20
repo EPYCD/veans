@@ -487,10 +487,12 @@ func (e *Engine) Reconcile(ctx context.Context, snap *board.Snapshot, base, bran
 			out = append(out, bc)
 			continue
 		}
+		// Shared (generated) files are nobody's lease: left out, as veans check does.
+		judged, _ := pathpattern.WithoutShared(pathpattern.CanonicalFiles(files), e.Board.Cfg.Shared)
 		bc.Changed = len(files)
-		if len(files) > 0 {
+		if len(judged) > 0 {
 			res, err := e.Board.Client.CheckScope(ctx, e.Board.Cfg.ProjectID, &client.ScopeCheckRequest{
-				TaskIDs: []int64{t.ID}, Files: pathpattern.CanonicalFiles(files), Repository: e.Board.Cfg.Repository,
+				TaskIDs: []int64{t.ID}, Files: judged, Repository: e.Board.Cfg.Repository,
 			})
 			if err != nil {
 				bc.Error = err.Error()

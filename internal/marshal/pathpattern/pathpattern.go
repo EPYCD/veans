@@ -397,6 +397,25 @@ func Covers(pattern, file string) bool {
 	return matchGlob(ps, fs)
 }
 
+// WithoutShared splits files into those a scope check judges and those a
+// shared pattern covers (.veans.yml `shared`): generated files every task may
+// commit and none leases. Not part of the server's port: the server never
+// sees a shared file, because every caller leaves them out before asking.
+func WithoutShared(files, shared []string) (kept, skipped []string) {
+	if len(shared) == 0 {
+		return files, nil
+	}
+	kept = make([]string, 0, len(files))
+	for _, f := range files {
+		if MatchAny(shared, f) {
+			skipped = append(skipped, f)
+			continue
+		}
+		kept = append(kept, f)
+	}
+	return kept, skipped
+}
+
 // MatchAny reports whether at least one pattern covers the file.
 func MatchAny(patterns []string, file string) bool {
 	for _, p := range patterns {
